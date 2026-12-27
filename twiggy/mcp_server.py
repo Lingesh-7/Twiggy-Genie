@@ -11,6 +11,9 @@ import json
 import os
 
 from pydantic import AnyHttpUrl
+from urllib.parse import urlsplit
+
+from mcp.server.streamable_http import TransportSecuritySettings
 
 from . import services
 from .db import SessionLocal
@@ -196,10 +199,22 @@ def build_server():
 
 def register_mcp(fastapi_app) -> None:
     global SESSION_MANAGER
+
     from mcp.server.auth.settings import AuthSettings
 
     server = build_server()
-    public = os.getenv("MCP_PUBLIC_URL", "http://127.0.0.1:8000").rstrip("/")
+
+    public = os.getenv("MCP_PUBLIC_URL", "").rstrip("/")
+    if not public:
+        raise RuntimeError("MCP_PUBLIC_URL must be configured in production")
+
+    parsed = urlsplit(public)
+
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise RuntimeError("MCP_PUBLIC_URL must be a valid HTTPS URL")
+
+    allowed_host = parsed.netloc
+
     auth = AuthSettings(
         issuer_url=AnyHttpUrl(public),
         resource_server_url=AnyHttpUrl(public + "/mcp"),
@@ -207,18 +222,27 @@ def register_mcp(fastapi_app) -> None:
         scopes_supported=["mcp"],
         validate_token_resource=False,
     )
-    # streamable_http_path="/" because FastAPI mounts this sub-app at /mcp
-    # (the mount prefix is stripped before the sub-app sees the path).
+
+    transport_security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        validate_host=True,
+        validate_origin=True,
+        allowed_hosts=[allowed_host],
+        allowed_origins=[public],
+    )
+
     mcp_app = server.streamable_http_app(
         streamable_http_path="/",
         auth=auth,
         token_verifier=TwiggyTokenVerifier(),
         stateless_http=True,
         json_response=True,
-        host=os.getenv("MCP_HOST", "127.0.0.1"),
+        transport_security=transport_security,
     )
-    SESSION_MANAGER = server._session_manager
-    fastapi_app.mount("/mcp", mcp_app)
-    from . import main as main_module
 
+    SESSION_MANAGER = server._session_manager
+
+    fastapi_app.mount("/mcp", mcp_app)
+
+    from . import main as main_module
     main_module._mcp_app = mcp_app

@@ -1,3 +1,4 @@
+
 services:
   - type: web
     name: twiggy-genie
@@ -11,9 +12,5 @@ services:
         generateValue: true
       - key: CONFIRMATION_TTL_MINUTES
         value: "10"
-      - key: OPENROUTER_API_KEY
-        sync: false
-      - key: GROQ_API_KEY
-        sync: false
-      - key: GEMINI_API_KEY
+      - key: MCP_PUBLIC_URL
         sync: false
