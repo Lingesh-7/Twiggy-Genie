@@ -204,7 +204,11 @@ def register_mcp(fastapi_app) -> None:
 
     server = build_server()
 
-    public = os.getenv("MCP_PUBLIC_URL", "").rstrip("/")
+    public = (
+    os.getenv("MCP_PUBLIC_URL")
+    or os.getenv("RENDER_EXTERNAL_URL")
+    or ""
+).rstrip("/")
     if not public:
         raise RuntimeError("MCP_PUBLIC_URL must be configured in production")
 
