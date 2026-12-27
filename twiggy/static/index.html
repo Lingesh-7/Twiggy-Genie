@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy Genie — order food from chat</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/styles.css?v=4">
+</head>
+<body>
+
+<!-- Auth screen -->
+<div id="authScreen" class="auth-screen hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="auth-card">
+    <div class="brand big">🧞 Twiggy Genie</div>
+    <h1 id="authTitle" class="sr-only">Log in</h1>
+    <p class="muted">Order food by chatting — with guardrails for your diet, allergens and budget.</p>
+    <div class="tabs" role="tablist" aria-label="Authentication">
+      <button id="tabLogin" class="tab active" type="button" role="tab" aria-selected="true">Log in</button>
+      <button id="tabSignup" class="tab" type="button" role="tab" aria-selected="false">Sign up</button>
+    </div>
+    <form id="authForm" novalidate>
+      <label class="field">Email
+        <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+      </label>
+      <label class="field">Password
+        <input id="pw" type="password" autocomplete="current-password" placeholder="At least 6 characters" minlength="6" required>
+      </label>
+      <div id="signupFields" class="hidden">
+        <div class="row">
+          <label class="field">City
+            <select id="authCity">
+              <option>Bengaluru</option>
+              <option>Mumbai</option>
+              <option>Delhi</option>
+              <option>Hyderabad</option>
+              <option>Chennai</option>
+              <option>Pune</option>
+            </select>
+          </label>
+          <label class="field">Diet
+            <select id="authDiet">
+              <option value="veg">Vegetarian</option>
+              <option value="jain">Jain</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="nonveg">Non-veg</option>
+            </select>
+          </label>
+        </div>
+        <p class="hint">No budget needed to sign up — budgets vary per order, so just state one in chat (e.g. “under 300”). You can change diet, city and allergens anytime under “Your profile”.</p>
+      </div>
+      <p id="authError" class="form-msg error hidden" role="alert"></p>
+      <button id="authSubmit" type="submit" class="btn primary wide" style="margin-top:12px">Log in</button>
+    </form>
+  </div>
+</div>
+
+<!-- Main app -->
+<div id="app" class="app hidden">
+  <header class="topbar">
+    <span class="brand">🧞 Twiggy Genie</span>
+    <span id="profileChip" class="profile-chip" title="Your cooking profile">…</span>
+    <button id="logoutBtn" class="btn ghost small" type="button">Log out</button>
+  </header>
+
+  <main class="layout">
+    <section class="panel chat-panel" aria-label="Chat with Genie">
+      <div id="msgs" class="msgs" role="log" aria-live="polite" aria-label="Conversation"></div>
+      <div id="confirmBar" class="confirm-bar hidden">
+        <span>Shall I place this order?</span>
+        <button id="confirmYes" class="btn primary small" type="button">Yes, place it</button>
+        <button id="confirmNo" class="btn ghost small" type="button">Not now</button>
+      </div>
+      <div id="chipRow" class="chip-row" aria-label="Quick prompts"></div>
+      <form id="composer" class="composer">
+        <button id="micBtn" type="button" class="icon-btn" title="Voice order" aria-label="Voice order">🎙</button>
+        <input id="inp" type="text" placeholder='Try: "order something spicy under 300, no peanuts"' autocomplete="off" aria-label="Message">
+        <button id="sendBtn" type="submit" class="btn primary">Send</button>
+        <button id="ttsBtn" type="button" class="icon-btn" title="Read replies aloud" aria-label="Read replies aloud" aria-pressed="false">🔊</button>
+      </form>
+    </section>
+
+    <aside class="sidebar">
+      <section class="panel" aria-labelledby="profileTitle">
+        <h2 id="profileTitle">Your profile</h2>
+        <div id="profileSummary" class="summary">Loading…</div>
+        <form id="profileForm" class="form-grid">
+          <label class="field">Diet
+            <select id="profDiet">
+              <option value="veg">Vegetarian</option>
+              <option value="jain">Jain</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="nonveg">Non-veg</option>
+            </select>
+          </label>
+          <label class="field">City
+            <select id="profCity"></select>
+          </label>
+          <label class="field">Budget preference (₹, optional)
+            <input id="profBudget" type="number" min="50" step="50" placeholder="No preference">
+          </label>
+          <label class="field">Delivery address
+            <input id="profAddress" type="text" placeholder="Flat, street, area">
+          </label>
+          <fieldset class="allergens full">
+            <legend>Allergens to avoid</legend>
+            <div id="allergenBox" class="allergen-grid"></div>
+          </fieldset>
+          <div class="form-actions full">
+            <button id="saveProfileBtn" type="submit" class="btn primary small">Save profile</button>
+            <span id="profileMsg" class="form-msg" role="status"></span>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="cartTitle">
+        <div class="panel-head">
+          <h2 id="cartTitle">🛒 Cart</h2>
+          <button id="clearCartBtn" class="btn ghost small" type="button">Clear</button>
+        </div>
+        <div id="cart" class="cart-list"><p class="muted">Your cart is empty.</p></div>
+        <div class="cart-foot"><span>Total</span><strong id="cartTotal">₹0</strong></div>
+        <div id="previewBox" class="preview-box hidden"></div>
+        <button id="previewBtn" class="btn primary wide" type="button">Preview order</button>
+      </section>
+
+      <section class="panel" aria-labelledby="trackTitle">
+        <h2 id="trackTitle">📍 Orders</h2>
+        <div id="orders" class="orders"><p class="muted">No orders yet.</p></div>
+      </section>
+
+      <section class="panel" aria-labelledby="suggTitle">
+        <h2 id="suggTitle">✨ For you</h2>
+        <div id="sugg"><p class="muted">—</p></div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<script src="/static/app.js?v=4" defer></script>
+</body>
+</html>
